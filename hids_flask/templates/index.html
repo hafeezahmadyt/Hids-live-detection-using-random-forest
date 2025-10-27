@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>HIDS Dashboard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      background: #f0f2f5;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(135deg, #2c3e50, #34495e);
+      color: white;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    h1 { margin: 0; font-size: 28px; letter-spacing: 1px; }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1200px;
+      margin: auto;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transition: transform 0.2s;
+    }
+    .card:hover { transform: translateY(-3px); }
+    h2 { margin-top: 0; font-size: 20px; color: #2c3e50; }
+
+    .status { font-size: 22px; margin: 15px 0; }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: bold;
+    }
+    .benign { background: #2ecc71; color: white; }
+    .malicious { background: #e74c3c; color: white; }
+
+    button {
+      padding: 10px 18px;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #3498db;
+      color: white;
+      transition: background 0.3s;
+    }
+    button:hover { background: #2980b9; }
+
+    input[type="file"] { margin: 10px 0; }
+
+    /* Stats grid */
+    .stats {
+      display: flex;
+      gap: 30px;
+      margin-top: 15px;
+    }
+    .stat {
+      flex: 1;
+      background: #f7f9fb;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 18px;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .stat span {
+      display: block;
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+
+    /* Detection details as table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      text-align: left;
+      background: #f7f9fb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚨 Host Intrusion Detection Dashboard</h1>
+  </header>
+
+  <div class="container">
+    <!-- Live Detection -->
+    <div class="card">
+      <h2>Live System Detection</h2>
+      <button onclick="checkStatus()">Run Detection</button>
+      <div id="status" class="status">Status: <span class="badge">Not Checked</span></div>
+      <div id="details"></div>
+    </div>
+
+    <!-- CSV Upload -->
+    <div class="card">
+      <h2>Upload CSV for Detection</h2>
+      <form id="uploadForm">
+        <input type="file" name="file" id="fileInput" />
+        <button type="submit">Upload & Detect</button>
+      </form>
+      <div id="uploadResult"></div>
+    </div>
+
+    <!-- Live Stats -->
+    <div class="card" style="grid-column: span 2;">
+      <h2>System Statistics</h2>
+      <div class="stats">
+        <div class="stat">CPU Usage <span id="cpu">-</span>%</div>
+        <div class="stat">Memory Usage <span id="memory">-</span>%</div>
+        <div class="stat">Processes <span id="processes">-</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Render features in a table
+    function renderFeatures(features) {
+      if (!features) return "<p>No feature data available.</p>";
+      let html = "<table><tr><th>Feature</th><th>Value</th></tr>";
+      for (const key in features) {
+        const val = features[key];
+        html += `<tr><td>${key}</td><td>${val}</td></tr>`;
+      }
+      html += "</table>";
+      return html;
+    }
+
+    // Live Detection
+    async function checkStatus() {
+      document.getElementById("status").innerHTML = "Checking...";
+      const res = await fetch("/detect");
+      const data = await res.json();
+
+      const status = data["System Status"];
+      const confidence = data["Confidence"];
+      const details = data["Details"];
+
+      if (status === "Malicious") {
+        document.getElementById("status").innerHTML = "Status: <span class='badge malicious'>MALICIOUS</span> (Confidence: " + confidence + ")";
+      } else {
+        document.getElementById("status").innerHTML = "Status: <span class='badge benign'>BENIGN</span> (Confidence: " + confidence + ")";
+      }
+
+      document.getElementById("details").innerHTML = renderFeatures(details);
+    }
+
+    // CSV Upload
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("fileInput");
+      if (!fileInput.files.length) {
+        alert("Please select a file first");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      const res = await fetch("/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      document.getElementById("uploadResult").innerHTML = JSON.stringify(data, null, 2);
+    });
+
+    // System stats
+    async function fetchStats() {
+      const res = await fetch("/stats");
+      const data = await res.json();
+      document.getElementById("cpu").innerText = data.cpu;
+      document.getElementById("memory").innerText = data.memory;
+      document.getElementById("processes").innerText = data.processes;
+    }
+
+    setInterval(fetchStats, 5000);
+    fetchStats();
+  </script>
+</body>
+</html>
